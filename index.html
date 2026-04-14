@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>食品材料 AI 质构评估系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%); min-height: 100vh; font-family: 'Segoe UI', sans-serif; }
+        .header-title { font-weight: 800; color: #2c3e50; margin: 40px 0; }
+        .main-card { background: rgba(255, 255, 255, 0.95); border-radius: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08); border: none; backdrop-filter: blur(10px); }
+        .nav-tabs { border-bottom: none; background-color: #f8f9fa; }
+        .nav-tabs .nav-link { border: none; color: #6c757d; font-weight: 600; padding: 15px 30px; border-radius: 0; }
+        .nav-tabs .nav-link.active { color: #fff; background-color: #0d6efd; }
+        .form-label { font-weight: 600; color: #495057; }
+        .input-group-text { font-size: 0.85rem; width: 55%; justify-content: flex-end; }
+        .btn-predict { border-radius: 10px; font-weight: bold; padding: 12px; letter-spacing: 1px; }
+        .result-box { display: none; margin-top: 25px; border-radius: 12px; }
+        .optional-text { color: #999; font-size: 0.8rem; font-weight: normal; }
+
+        /* ===== 火腿结果卡片 ===== */
+        .ham-result-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            border: 1px solid #e9ecef;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        .ham-result-card .metric-name {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #6c757d;
+            margin-bottom: 4px;
+        }
+        .ham-result-card .metric-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #2c3e50;
+        }
+        .ham-result-card .ci-text {
+            font-size: 0.8rem;
+            color: #999;
+            margin-top: 2px;
+        }
+        .confidence-bar-bg {
+            background: #e9ecef;
+            border-radius: 20px;
+            height: 8px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        .confidence-bar-fill {
+            height: 100%;
+            border-radius: 20px;
+            transition: width 0.8s ease;
+        }
+        .confidence-label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            margin-top: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .deterministic-badge {
+            display: inline-block;
+            background: #fff3cd;
+            color: #856404;
+            font-size: 0.72rem;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-top: 6px;
+        }
+
+        /* ===== 酸奶结果 ===== */
+        .yogurt-result-header {
+            text-align: center;
+            padding: 20px 0 10px;
+        }
+        .yogurt-result-header .iddsi-value {
+            font-size: 3rem;
+            font-weight: 800;
+            color: #198754;
+        }
+        .yogurt-result-header .conf-text {
+            font-size: 1rem;
+            color: #6c757d;
+        }
+        .prob-bar-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .prob-bar-label {
+            width: 80px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #495057;
+            text-align: right;
+            padding-right: 12px;
+            flex-shrink: 0;
+        }
+        .prob-bar-track {
+            flex: 1;
+            background: #e9ecef;
+            border-radius: 20px;
+            height: 22px;
+            overflow: hidden;
+            position: relative;
+        }
+        .prob-bar-fill {
+            height: 100%;
+            border-radius: 20px;
+            transition: width 0.8s ease;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #fff;
+            min-width: 0;
+        }
+        .prob-bar-pct {
+            width: 55px;
+            text-align: right;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #495057;
+            padding-left: 8px;
+            flex-shrink: 0;
+        }
+        .prob-std-text {
+            font-size: 0.7rem;
+            color: #aaa;
+            margin-left: 4px;
+        }
+        .prob-section-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #6c757d;
+            margin-bottom: 12px;
+            margin-top: 15px;
+        }
+
+        /* ===== 填充提示 ===== */
+        .imputation-info {
+            background: #f0f7ff;
+            border: 1px solid #d0e3f7;
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: #3d6b9e;
+        }
+        .imputation-info .method-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.72rem;
+            margin-right: 6px;
+        }
+        .method-knn { background: #d4edda; color: #155724; }
+        .method-median { background: #fff3cd; color: #856404; }
+        .method-complete { background: #d1ecf1; color: #0c5460; }
+    </style>
+</head>
+<body>
+
+<div class="container py-4">
+    <h1 class="text-center header-title">🔬 食品感官与IDDSI等级 AI 预测系统</h1>
+    <div class="row justify-content-center">
+        <div class="col-lg-10 col-md-12">
+            <div class="card main-card">
+
+                <ul class="nav nav-tabs nav-fill" id="modelTabs" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" id="ham-tab" data-bs-toggle="tab" data-bs-target="#ham-pane" type="button">🥩 火腿肠感官预测</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="yogurt-tab" data-bs-toggle="tab" data-bs-target="#yogurt-pane" type="button">🥛 酸奶 IDDSI 预测</button>
+                    </li>
+                </ul>
+
+                <div class="card-body p-4 p-md-5 tab-content">
+
+                    <!-- ============ 火腿 Tab ============ -->
+                    <div class="tab-pane fade show active" id="ham-pane" role="tabpanel">
+                        <form id="hamForm">
+                            <div class="mb-4">
+                                <label class="form-label">📊 上传压力测试数据 (.xlsx) <span class="text-danger">*必填</span></label>
+                                <input class="form-control" type="file" id="pressureFile" accept=".xlsx" required>
+                            </div>
+                            <label class="form-label">🧪 输入成分数据 <span class="optional-text">(选填，未填写项将以训练集中位数填充)</span></label>
+                            <div class="row mb-4">
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">水分</span><input type="number" step="0.01" class="form-control" id="moisture"></div></div>
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">蛋白</span><input type="number" step="0.01" class="form-control" id="protein"></div></div>
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">脂肪</span><input type="number" step="0.01" class="form-control" id="fat"></div></div>
+                            </div>
+                            <button type="button" class="btn btn-primary btn-predict w-100" onclick="predictHam()" id="btnHam">开始预测火腿指标</button>
+                        </form>
+
+                        <div class="result-box" id="hamResultBox">
+                            <h5 class="mb-3 text-primary">🎯 预测结果（含置信度）</h5>
+                            <p class="text-muted" style="font-size:0.82rem;">基于 MC Dropout 蒙特卡洛采样，对模型不确定性进行估计。</p>
+                            <div class="row" id="hamResultCards"></div>
+                            <div id="hamImputationInfo"></div>
+                        </div>
+                    </div>
+
+                    <!-- ============ 酸奶 Tab ============ -->
+                    <div class="tab-pane fade" id="yogurt-pane" role="tabpanel">
+                        <form id="yogurtForm">
+                            <label class="form-label mb-3">🧫 输入酸奶物化参数</label>
+
+                            <h6 class="text-danger">核心参数 (*必填)</h6>
+                            <div class="row mb-4">
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">硬度 (Hardness)</span><input type="number" step="0.001" class="form-control" id="y_hardness" required></div></div>
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">弹性 (Elasticity)</span><input type="number" step="0.001" class="form-control" id="y_elasticity" required></div></div>
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">内聚性 (Cohes)</span><input type="number" step="0.001" class="form-control" id="y_cohesiveness" required></div></div>
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">咀嚼性 (Chewi)</span><input type="number" step="0.001" class="form-control" id="y_chewiness" required></div></div>
+                            </div>
+
+                            <h6 class="text-secondary">附加参数 <span class="optional-text">(选填，未填写项将基于 KNN 条件填充)</span></h6>
+                            <div class="row mb-4">
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">pH值 (pH)</span><input type="number" step="0.01" class="form-control" id="y_ph"></div></div>
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">可滴定酸度 (TA)</span><input type="number" step="0.01" class="form-control" id="y_titratable_acidity"></div></div>
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">持水力 (WHC)</span><input type="number" step="0.001" class="form-control" id="y_water_holding_capacity"></div></div>
+
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">频率 ω (Hz)</span><input type="number" step="0.01" class="form-control" id="y_frequency"></div></div>
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">储能模量 G′ (Pa)</span><input type="number" step="0.1" class="form-control" id="y_g_prime"></div></div>
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">损耗模量 G′′ (Pa)</span><input type="number" step="0.1" class="form-control" id="y_g_double_prime"></div></div>
+                                <div class="col-md-4 mb-3"><div class="input-group"><span class="input-group-text">黏度 (mPa·s)</span><input type="number" step="0.1" class="form-control" id="y_viscosity"></div></div>
+                            </div>
+                            <button type="button" class="btn btn-success btn-predict w-100" onclick="predictYogurt()" id="btnYogurt">分析并预测 IDDSI 等级</button>
+                        </form>
+
+                        <div class="result-box" id="yogurtResultBox">
+                            <div class="yogurt-result-header">
+                                <div class="iddsi-value" id="resIDDSI">-</div>
+                                <div style="font-size:1.1rem; font-weight:600; color:#198754;">推荐 IDDSI 吞咽等级</div>
+                                <div class="conf-text" id="resYogurtConf"></div>
+                            </div>
+                            <div class="prob-section-title">📊 各等级概率分布（MC Dropout 平均）</div>
+                            <div id="yogurtProbBars"></div>
+                            <div id="yogurtImputationInfo"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // ========== 工具函数 ==========
+    function getConfidenceColor(pct) {
+        if (pct >= 85) return '#198754';
+        if (pct >= 60) return '#0d6efd';
+        if (pct >= 40) return '#ffc107';
+        return '#dc3545';
+    }
+
+    function getConfidenceText(pct, deterministic) {
+        if (deterministic) return '确定性预测';
+        if (pct >= 85) return '高置信度';
+        if (pct >= 60) return '中高置信度';
+        if (pct >= 40) return '中等置信度';
+        return '低置信度';
+    }
+
+    const HAM_LABELS = {
+        hardness:   '硬度评分',
+        elasticity: '弹性评分',
+        chewiness:  '咀嚼性评分'
+    };
+
+    // 填充方法的中文映射
+    const IMPUTE_METHOD_LABELS = {
+        'none':     { text: '数据完整', css: 'method-complete', icon: '✅' },
+        'complete': { text: '数据完整', css: 'method-complete', icon: '✅' },
+        'knn':      { text: 'KNN 条件填充', css: 'method-knn', icon: '🔗' },
+        'median':   { text: '中位数填充', css: 'method-median', icon: '📊' }
+    };
+
+    const FEATURE_CN = {
+        'moisture': '水分', 'protein': '蛋白质', 'fat': '脂肪',
+        'ph': 'pH值', 'titratable_acidity': '可滴定酸度',
+        'water_holding_capacity': '持水力', 'frequency': '频率',
+        'g_prime': "储能模量G'", 'g_double_prime': "损耗模量G''",
+        'viscosity': '黏度',
+        'hardness': '硬度', 'elasticity': '弹性',
+        'cohesiveness': '内聚性', 'chewiness': '咀嚼性'
+    };
+
+    function renderImputationInfo(containerId, imputation) {
+        const container = document.getElementById(containerId);
+        if (!imputation || imputation.method === 'none' || imputation.method === 'complete') {
+            container.innerHTML = '';
+            return;
+        }
+
+        const m = IMPUTE_METHOD_LABELS[imputation.method] || IMPUTE_METHOD_LABELS['median'];
+        const fieldNames = (imputation.imputed_fields || []).map(f => FEATURE_CN[f] || f).join('、');
+
+        let desc = '';
+        if (imputation.method === 'knn') {
+            desc = '系统基于您已填写的参数，在训练数据中检索最相似的样本，以其对应值填充缺失项。提供更多参数可进一步提升预测精度。';
+        } else {
+            desc = '缺失参数已使用训练集中位数填充。提供更完整的数据将获得更准确的预测结果。';
+        }
+
+        container.innerHTML = `
+            <div class="imputation-info">
+                <span class="method-badge ${m.css}">${m.icon} ${m.text}</span>
+                以下参数由系统自动填充：<strong>${fieldNames}</strong>
+                <div style="margin-top:5px; font-size:0.75rem; color:#6c8ebf;">${desc}</div>
+            </div>
+        `;
+    }
+
+    // ========== 火腿预测 ==========
+    async function predictHam() {
+        const file = document.getElementById('pressureFile').files[0];
+        if (!file) { alert('必须上传压力测试数据 (.xlsx)！'); return; }
+
+        const m = document.getElementById('moisture').value;
+        const p = document.getElementById('protein').value;
+        const f = document.getElementById('fat').value;
+
+        const btn = document.getElementById('btnHam');
+        const resBox = document.getElementById('hamResultBox');
+
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> MC Dropout 采样推理中...';
+        btn.disabled = true;
+        resBox.style.display = 'none';
+
+        const formData = new FormData();
+        formData.append('pressure_file', file);
+        formData.append('moisture', m);
+        formData.append('protein', p);
+        formData.append('fat', f);
+
+        try {
+            const res = await fetch('/predict_ham', { method: 'POST', body: formData });
+            const result = await res.json();
+            if (result.status === 'success') {
+                renderHamResults(result.data);
+                renderImputationInfo('hamImputationInfo', result.imputation);
+                resBox.style.display = 'block';
+            } else {
+                alert('预测出错：' + result.message);
+            }
+        } catch (e) { alert('网络请求失败！'); }
+
+        btn.innerHTML = '开始预测火腿指标';
+        btn.disabled = false;
+    }
+
+    function renderHamResults(data) {
+        const container = document.getElementById('hamResultCards');
+        container.innerHTML = '';
+
+        for (const key of ['hardness', 'elasticity', 'chewiness']) {
+            const d = data[key];
+            const color = getConfidenceColor(d.confidence);
+            const confText = getConfidenceText(d.confidence, d.deterministic);
+
+            let ciHtml = '';
+            if (!d.deterministic) {
+                ciHtml = `<div class="ci-text">95% 置信区间: [${d.ci_lower}, ${d.ci_upper}] · σ = ${d.std}</div>`;
+            }
+
+            let detBadge = '';
+            if (d.deterministic) {
+                detBadge = `<div class="deterministic-badge">⚠ 模型无 Dropout 层，不确定性不可估计</div>`;
+            }
+
+            const html = `
+                <div class="col-md-4">
+                    <div class="ham-result-card">
+                        <div class="metric-name">${HAM_LABELS[key]}</div>
+                        <div class="metric-value" style="color:${color}">${d.mean}</div>
+                        ${ciHtml}
+                        <div class="confidence-bar-bg">
+                            <div class="confidence-bar-fill" style="width:${d.confidence}%; background:${color};"></div>
+                        </div>
+                        <div class="confidence-label">
+                            <span style="color:${color}">${confText}</span>
+                            <span style="color:${color}">${d.confidence}%</span>
+                        </div>
+                        ${detBadge}
+                    </div>
+                </div>
+            `;
+            container.innerHTML += html;
+        }
+    }
+
+    // ========== 酸奶预测 ==========
+    async function predictYogurt() {
+        const data = {
+            hardness: document.getElementById('y_hardness').value,
+            elasticity: document.getElementById('y_elasticity').value,
+            cohesiveness: document.getElementById('y_cohesiveness').value,
+            chewiness: document.getElementById('y_chewiness').value,
+            ph: document.getElementById('y_ph').value,
+            titratable_acidity: document.getElementById('y_titratable_acidity').value,
+            water_holding_capacity: document.getElementById('y_water_holding_capacity').value,
+            frequency: document.getElementById('y_frequency').value,
+            g_prime: document.getElementById('y_g_prime').value,
+            g_double_prime: document.getElementById('y_g_double_prime').value,
+            viscosity: document.getElementById('y_viscosity').value
+        };
+
+        const requiredKeys = ['hardness', 'elasticity', 'cohesiveness', 'chewiness'];
+        for (let key of requiredKeys) {
+            if (!data[key]) { alert('请完整输入核心参数（硬度、弹性、内聚性、咀嚼性）！'); return; }
+        }
+
+        const btn = document.getElementById('btnYogurt');
+        const resBox = document.getElementById('yogurtResultBox');
+
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> MC Dropout 采样分析中...';
+        btn.disabled = true;
+        resBox.style.display = 'none';
+
+        try {
+            const res = await fetch('/predict_yogurt', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+
+            if (result.status === 'success') {
+                renderYogurtResults(result);
+                renderImputationInfo('yogurtImputationInfo', result.imputation);
+                resBox.style.display = 'block';
+            } else {
+                alert('预测出错：' + result.message);
+            }
+        } catch (e) { alert('网络请求失败！'); }
+
+        btn.innerHTML = '分析并预测 IDDSI 等级';
+        btn.disabled = false;
+    }
+
+    function renderYogurtResults(result) {
+        document.getElementById('resIDDSI').innerText = 'Level ' + result.iddsi;
+        const confColor = getConfidenceColor(result.confidence);
+        document.getElementById('resYogurtConf').innerHTML =
+            `模型置信度: <strong style="color:${confColor}">${result.confidence}%</strong>` +
+            ` <span style="font-size:0.8rem;">(${getConfidenceText(result.confidence, false)})</span>`;
+
+        const container = document.getElementById('yogurtProbBars');
+        container.innerHTML = '';
+
+        const probs = result.class_probabilities;
+        const stds = result.class_stds || {};
+        const maxProb = Math.max(...Object.values(probs), 1);
+
+        const palette = [
+            '#0d6efd', '#198754', '#ffc107', '#dc3545', '#6f42c1',
+            '#fd7e14', '#20c997', '#e83e8c', '#0dcaf0', '#6610f2'
+        ];
+
+        let idx = 0;
+        for (const [cls, pct] of Object.entries(probs)) {
+            const barWidth = Math.max(pct / maxProb * 100, pct > 0 ? 2 : 0);
+            const color = cls === result.iddsi ? '#198754' : palette[idx % palette.length];
+            const isTop = cls === result.iddsi;
+            const stdVal = stds[cls] !== undefined ? stds[cls] : null;
+            const stdHtml = stdVal !== null ? `<span class="prob-std-text">±${stdVal}%</span>` : '';
+
+            container.innerHTML += `
+                <div class="prob-bar-row" style="${isTop ? 'font-weight:700;' : ''}">
+                    <div class="prob-bar-label" style="${isTop ? 'color:#198754;' : ''}">Level ${cls}</div>
+                    <div class="prob-bar-track">
+                        <div class="prob-bar-fill" style="width:${barWidth}%; background:${color}; ${pct < 5 ? 'min-width:0; padding:0;' : ''}">
+                        </div>
+                    </div>
+                    <div class="prob-bar-pct" style="${isTop ? 'color:#198754;' : ''}">${pct}%${stdHtml}</div>
+                </div>
+            `;
+            idx++;
+        }
+    }
+</script>
+</body>
+</html>
